@@ -16,6 +16,28 @@ mostly written for me to actually understand the index structures behind a datab
 - gtest unit tests + gbench microbenchmarks against `std::map`
 - a small CLI `btidx` to play around (`insert`, `lookup`, `range`)
 
+## tree shape (B-tree, t=2 means each internal node has 2 to 4 children)
+
+```
+                  [ 30 | 60 ]
+                 /     |     \
+       [10 | 20]   [40 | 50]   [70 | 80 | 90]
+```
+
+a B+ tree looks similar except internal nodes only carry separator keys and every value lives in a leaf, and leaves form a linked list:
+
+```
+                  [ 30 | 60 ]
+                 /     |     \
+       [10,20]  ->  [30,40,50]  ->  [60,70,80,90]
+```
+
+range scans then become "find the first leaf, walk the next-pointers".
+
 ## why
 
 I kept reading "B-trees fan out" and "B+ trees do range scans well" without ever looking at the code. This is me looking at the code.
+
+## status
+
+starting. nothing builds yet.
