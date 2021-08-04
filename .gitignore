@@ -9,10 +9,13 @@ CMakeCache.txt
 CMakeFiles/
 CMakeScripts/
 cmake_install.cmake
-Makefile
 install_manifest.txt
 compile_commands.json
 .cache/
+
+# generated Makefiles inside build/, but keep the top-level hand-written one
+build/Makefile
+**/CMakeFiles/Makefile.cmake
 
 # objects, libs, executables
 *.o
