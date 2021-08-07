@@ -28,6 +28,9 @@ public:
     using key_type = Key;
     using value_type = Value;
 
+    static constexpr std::size_t min_keys = T - 1;
+    static constexpr std::size_t max_keys = 2 * T - 1;
+
     BTree() = default;
     ~BTree() = default;
 
@@ -36,13 +39,52 @@ public:
     BTree(BTree&&) noexcept = default;
     BTree& operator=(BTree&&) noexcept = default;
 
-    // TODO: search, insert, erase, range
     [[nodiscard]] bool empty() const noexcept { return root_ == nullptr; }
+    [[nodiscard]] std::size_t size() const noexcept { return size_; }
+
+    // returns the value if k is in the tree.
+    [[nodiscard]] std::optional<Value> search(const Key& k) const;
 
 private:
-    struct Node;  // forward
+    struct Node {
+        // up to max_keys keys, max_keys+1 children
+        std::vector<Key> keys;
+        std::vector<Value> values;
+        std::vector<std::unique_ptr<Node>> children;
+        bool leaf {true};
+
+        Node() {
+            keys.reserve(max_keys);
+            values.reserve(max_keys);
+        }
+
+        [[nodiscard]] std::size_t n() const noexcept { return keys.size(); }
+    };
+
     std::unique_ptr<Node> root_;
     std::size_t size_ {0};
+
+    static std::optional<Value> search_(const Node* node, const Key& k);
 };
+
+// ---- impls ----
+
+template <typename Key, typename Value, std::size_t T>
+std::optional<Value> BTree<Key, Value, T>::search(const Key& k) const {
+    if (!root_) return std::nullopt;
+    return search_(root_.get(), k);
+}
+
+template <typename Key, typename Value, std::size_t T>
+std::optional<Value> BTree<Key, Value, T>::search_(const Node* node, const Key& k) {
+    // binary search for the first key >= k
+    auto it = std::lower_bound(node->keys.begin(), node->keys.end(), k);
+    std::size_t i = static_cast<std::size_t>(it - node->keys.begin());
+    if (i < node->n() && node->keys[i] == k) {
+        return node->values[i];
+    }
+    if (node->leaf) return std::nullopt;
+    return search_(node->children[i].get(), k);
+}
 
 }  // namespace btidx
