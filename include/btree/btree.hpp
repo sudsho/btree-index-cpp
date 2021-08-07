@@ -45,6 +45,9 @@ public:
     // returns the value if k is in the tree.
     [[nodiscard]] std::optional<Value> search(const Key& k) const;
 
+    // insert/overwrite. returns true if a new key was added (size grew).
+    bool insert(Key k, Value v);
+
 private:
     struct Node {
         // up to max_keys keys, max_keys+1 children
@@ -65,6 +68,12 @@ private:
     std::size_t size_ {0};
 
     static std::optional<Value> search_(const Node* node, const Key& k);
+
+    // splits child[i] of `parent`. parent must not be full.
+    static void split_child_(Node* parent, std::size_t i);
+    // insert into a node guaranteed to be non-full. returns true if a new key
+    // was added (vs. overwrite).
+    bool insert_nonfull_(Node* node, Key k, Value v);
 };
 
 // ---- impls ----
@@ -85,6 +94,33 @@ std::optional<Value> BTree<Key, Value, T>::search_(const Node* node, const Key& 
     }
     if (node->leaf) return std::nullopt;
     return search_(node->children[i].get(), k);
+}
+
+template <typename Key, typename Value, std::size_t T>
+void BTree<Key, Value, T>::split_child_(Node* parent, std::size_t i) {
+    Node* y = parent->children[i].get();
+    auto z = std::make_unique<Node>();
+    z->leaf = y->leaf;
+
+    // move keys [T..2T-2] of y into z, leaving y with T-1 keys.
+    z->keys.assign(std::make_move_iterator(y->keys.begin() + T),
+                   std::make_move_iterator(y->keys.end()));
+    z->values.assign(std::make_move_iterator(y->values.begin() + T),
+                     std::make_move_iterator(y->values.end()));
+    if (!y->leaf) {
+        for (std::size_t j = T; j < y->children.size(); ++j) {
+            z->children.push_back(std::move(y->children[j]));
+        }
+        y->children.resize(T);
+    }
+    Key promoted = std::move(y->keys[T - 1]);
+    Value promoted_v = std::move(y->values[T - 1]);
+    y->keys.resize(T - 1);
+    y->values.resize(T - 1);
+
+    parent->keys.insert(parent->keys.begin() + i, std::move(promoted));
+    parent->values.insert(parent->values.begin() + i, std::move(promoted_v));
+    parent->children.insert(parent->children.begin() + i + 1, std::move(z));
 }
 
 }  // namespace btidx
