@@ -123,4 +123,56 @@ void BTree<Key, Value, T>::split_child_(Node* parent, std::size_t i) {
     parent->children.insert(parent->children.begin() + i + 1, std::move(z));
 }
 
+template <typename Key, typename Value, std::size_t T>
+bool BTree<Key, Value, T>::insert_nonfull_(Node* node, Key k, Value v) {
+    auto it = std::lower_bound(node->keys.begin(), node->keys.end(), k);
+    std::size_t i = static_cast<std::size_t>(it - node->keys.begin());
+
+    if (i < node->n() && node->keys[i] == k) {
+        node->values[i] = std::move(v);  // overwrite, no size change
+        return false;
+    }
+
+    if (node->leaf) {
+        node->keys.insert(node->keys.begin() + i, std::move(k));
+        node->values.insert(node->values.begin() + i, std::move(v));
+        return true;
+    }
+
+    if (node->children[i]->n() == max_keys) {
+        split_child_(node, i);
+        // after split, decide which of the two children to descend into
+        if (node->keys[i] < k) {
+            ++i;
+        } else if (node->keys[i] == k) {
+            node->values[i] = std::move(v);
+            return false;
+        }
+    }
+    return insert_nonfull_(node->children[i].get(), std::move(k), std::move(v));
+}
+
+template <typename Key, typename Value, std::size_t T>
+bool BTree<Key, Value, T>::insert(Key k, Value v) {
+    if (!root_) {
+        root_ = std::make_unique<Node>();
+        root_->leaf = true;
+        root_->keys.push_back(std::move(k));
+        root_->values.push_back(std::move(v));
+        ++size_;
+        return true;
+    }
+    if (root_->n() == max_keys) {
+        // grow the tree by one level
+        auto new_root = std::make_unique<Node>();
+        new_root->leaf = false;
+        new_root->children.push_back(std::move(root_));
+        split_child_(new_root.get(), 0);
+        root_ = std::move(new_root);
+    }
+    bool grew = insert_nonfull_(root_.get(), std::move(k), std::move(v));
+    if (grew) ++size_;
+    return grew;
+}
+
 }  // namespace btidx
