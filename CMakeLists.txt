@@ -20,4 +20,24 @@ target_include_directories(btree_core INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-# nothing else wired up yet
+# CLI
+add_executable(btidx src/main.cpp)
+target_link_libraries(btidx PRIVATE btree_core)
+
+option(BTIDX_BUILD_TESTS "build gtest tests" ON)
+
+if(BTIDX_BUILD_TESTS)
+    enable_testing()
+    include(FetchContent)
+    FetchContent_Declare(
+        googletest
+        GIT_REPOSITORY https://github.com/google/googletest.git
+        GIT_TAG release-1.11.0
+    )
+    set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(googletest)
+
+    add_executable(test_btree tests/test_btree.cpp)
+    target_link_libraries(test_btree PRIVATE btree_core gtest_main)
+    add_test(NAME test_btree COMMAND test_btree)
+endif()
