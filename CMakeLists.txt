@@ -20,9 +20,13 @@ target_include_directories(btree_core INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
+# compiled-side wrappers (currently just template instantiations)
+add_library(btree_impl STATIC src/btree.cpp)
+target_link_libraries(btree_impl PUBLIC btree_core)
+
 # CLI
 add_executable(btidx src/main.cpp)
-target_link_libraries(btidx PRIVATE btree_core)
+target_link_libraries(btidx PRIVATE btree_impl)
 
 option(BTIDX_BUILD_TESTS "build gtest tests" ON)
 
@@ -38,6 +42,6 @@ if(BTIDX_BUILD_TESTS)
     FetchContent_MakeAvailable(googletest)
 
     add_executable(test_btree tests/test_btree.cpp)
-    target_link_libraries(test_btree PRIVATE btree_core gtest_main)
+    target_link_libraries(test_btree PRIVATE btree_impl gtest_main)
     add_test(NAME test_btree COMMAND test_btree)
 endif()

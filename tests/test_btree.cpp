@@ -45,3 +45,18 @@ TEST(BTree, InsertSequentialAscending) {
         EXPECT_EQ(*v, i * 10);
     }
 }
+
+TEST(BTree, EraseLeafKey) {
+    BTree<int, int> t;
+    for (int i = 0; i < 20; ++i) t.insert(i, i);
+    EXPECT_TRUE(t.erase(5));
+    EXPECT_FALSE(t.search(5).has_value());
+    EXPECT_EQ(t.size(), 19u);
+}
+
+TEST(BTree, EraseAbsentKeyReturnsFalse) {
+    BTree<int, int> t;
+    t.insert(1, 1);
+    EXPECT_FALSE(t.erase(42));
+    EXPECT_EQ(t.size(), 1u);
+}
