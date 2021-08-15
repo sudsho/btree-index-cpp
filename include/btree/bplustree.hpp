@@ -42,6 +42,10 @@ public:
     [[nodiscard]] std::optional<Value> search(const Key& k) const;
     bool insert(Key k, Value v);
 
+    // returns all (key, value) pairs with `lo <= key <= hi`, in key order.
+    // walks the leaf linked list -- this is the whole point of B+ trees.
+    [[nodiscard]] std::vector<std::pair<Key, Value>> range(const Key& lo, const Key& hi) const;
+
 private:
     struct Node;
     struct Leaf;
@@ -122,6 +126,24 @@ std::optional<Value> BPlusTree<Key, Value, Order>::search(const Key& k) const {
         return lf->values[i];
     }
     return std::nullopt;
+}
+
+template <typename Key, typename Value, std::size_t Order>
+std::vector<std::pair<Key, Value>>
+BPlusTree<Key, Value, Order>::range(const Key& lo, const Key& hi) const {
+    std::vector<std::pair<Key, Value>> out;
+    if (!root_ || hi < lo) return out;
+
+    const Leaf* lf = find_leaf_(root_.get(), lo);
+    while (lf) {
+        for (std::size_t i = 0; i < lf->keys.size(); ++i) {
+            if (lf->keys[i] < lo) continue;
+            if (hi < lf->keys[i]) return out;
+            out.emplace_back(lf->keys[i], lf->values[i]);
+        }
+        lf = lf->next;
+    }
+    return out;
 }
 
 template <typename Key, typename Value, std::size_t Order>
