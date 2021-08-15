@@ -124,4 +124,94 @@ std::optional<Value> BPlusTree<Key, Value, Order>::search(const Key& k) const {
     return std::nullopt;
 }
 
+template <typename Key, typename Value, std::size_t Order>
+std::optional<typename BPlusTree<Key, Value, Order>::SplitInfo>
+BPlusTree<Key, Value, Order>::insert_(Node* n, Key k, Value v, bool& grew) {
+    if (n->leaf) {
+        auto* lf = static_cast<Leaf*>(n);
+        auto it = std::lower_bound(lf->keys.begin(), lf->keys.end(), k);
+        std::size_t i = static_cast<std::size_t>(it - lf->keys.begin());
+        if (i < lf->keys.size() && lf->keys[i] == k) {
+            lf->values[i] = std::move(v);
+            grew = false;
+            return std::nullopt;
+        }
+        lf->keys.insert(lf->keys.begin() + i, std::move(k));
+        lf->values.insert(lf->values.begin() + i, std::move(v));
+        grew = true;
+
+        if (lf->keys.size() <= leaf_max) return std::nullopt;
+
+        // split leaf in half. mid is the first key of the right leaf.
+        auto right = std::make_unique<Leaf>();
+        std::size_t mid = lf->keys.size() / 2;
+        right->keys.assign(std::make_move_iterator(lf->keys.begin() + mid),
+                           std::make_move_iterator(lf->keys.end()));
+        right->values.assign(std::make_move_iterator(lf->values.begin() + mid),
+                             std::make_move_iterator(lf->values.end()));
+        lf->keys.resize(mid);
+        lf->values.resize(mid);
+
+        // splice into the leaf doubly-linked list
+        right->next = lf->next;
+        right->prev = lf;
+        if (lf->next) lf->next->prev = right.get();
+        lf->next = right.get();
+
+        Key sep = right->keys.front();
+        return SplitInfo{std::move(right), std::move(sep)};
+    }
+
+    auto* in = static_cast<Internal*>(n);
+    auto it = std::upper_bound(in->keys.begin(), in->keys.end(), k);
+    std::size_t idx = static_cast<std::size_t>(it - in->keys.begin());
+
+    auto child_split = insert_(in->children[idx].get(), std::move(k), std::move(v), grew);
+    if (!child_split) return std::nullopt;
+
+    in->keys.insert(in->keys.begin() + idx, std::move(child_split->sep));
+    in->children.insert(in->children.begin() + idx + 1, std::move(child_split->right));
+
+    if (in->children.size() <= internal_max) return std::nullopt;
+
+    // split internal node
+    auto right = std::make_unique<Internal>();
+    std::size_t mid = in->keys.size() / 2;
+    Key sep = std::move(in->keys[mid]);
+
+    right->keys.assign(std::make_move_iterator(in->keys.begin() + mid + 1),
+                       std::make_move_iterator(in->keys.end()));
+    for (std::size_t j = mid + 1; j < in->children.size(); ++j) {
+        right->children.push_back(std::move(in->children[j]));
+    }
+    in->keys.resize(mid);
+    in->children.resize(mid + 1);
+
+    return SplitInfo{std::move(right), std::move(sep)};
+}
+
+template <typename Key, typename Value, std::size_t Order>
+bool BPlusTree<Key, Value, Order>::insert(Key k, Value v) {
+    if (!root_) {
+        auto lf = std::make_unique<Leaf>();
+        lf->keys.push_back(std::move(k));
+        lf->values.push_back(std::move(v));
+        head_ = lf.get();
+        root_ = std::move(lf);
+        ++size_;
+        return true;
+    }
+    bool grew = false;
+    auto split = insert_(root_.get(), std::move(k), std::move(v), grew);
+    if (split) {
+        auto new_root = std::make_unique<Internal>();
+        new_root->keys.push_back(std::move(split->sep));
+        new_root->children.push_back(std::move(root_));
+        new_root->children.push_back(std::move(split->right));
+        root_ = std::move(new_root);
+    }
+    if (grew) ++size_;
+    return grew;
+}
+
 }  // namespace btidx
