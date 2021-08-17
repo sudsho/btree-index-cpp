@@ -20,8 +20,8 @@ target_include_directories(btree_core INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
-# compiled-side wrappers (currently just template instantiations)
-add_library(btree_impl STATIC src/btree.cpp src/bplustree.cpp)
+# compiled-side wrappers (template instantiations + PageStore)
+add_library(btree_impl STATIC src/btree.cpp src/bplustree.cpp src/serialization.cpp)
 target_link_libraries(btree_impl PUBLIC btree_core)
 
 # CLI
@@ -48,4 +48,8 @@ if(BTIDX_BUILD_TESTS)
     add_executable(test_bplustree tests/test_bplustree.cpp)
     target_link_libraries(test_bplustree PRIVATE btree_impl gtest_main)
     add_test(NAME test_bplustree COMMAND test_bplustree)
+
+    add_executable(test_serialization tests/test_serialization.cpp)
+    target_link_libraries(test_serialization PRIVATE btree_impl gtest_main)
+    add_test(NAME test_serialization COMMAND test_serialization)
 endif()
