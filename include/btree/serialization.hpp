@@ -71,4 +71,46 @@ inline std::uint16_t fletcher16(const std::uint8_t* data, std::size_t n) {
     return static_cast<std::uint16_t>((b << 8) | a);
 }
 
+using Page = std::array<std::uint8_t, kPageSize>;
+using PageId = std::uint64_t;
+
+class PageStore {
+public:
+    PageStore() = default;
+    ~PageStore();
+
+    PageStore(const PageStore&) = delete;
+    PageStore& operator=(const PageStore&) = delete;
+    PageStore(PageStore&&) noexcept = default;
+    PageStore& operator=(PageStore&&) noexcept = default;
+
+    [[nodiscard]] bool open(const std::string& path, bool create_if_missing = true);
+    void close();
+
+    // returns false if checksum mismatched (page is still copied into `out`).
+    [[nodiscard]] bool read_page(PageId pid, Page& out);
+
+    // writes the header + payload (computes checksum). flushes to disk on each call,
+    // which is wasteful but simple. fix later with a buffer pool.
+    bool write_page(PageId pid, PageKind kind, const std::uint8_t* payload,
+                    std::uint16_t payload_len);
+
+    // allocates a new page id (grows file by one page).
+    PageId allocate();
+
+    [[nodiscard]] PageId page_count() const noexcept { return page_count_; }
+    [[nodiscard]] PageId root_pid() const noexcept { return root_pid_; }
+    void set_root_pid(PageId pid);
+
+private:
+    std::fstream f_;
+    std::string path_;
+    PageId page_count_ {0};
+    PageId root_pid_ {0};
+    PageId free_head_ {0};
+
+    bool read_meta_();
+    bool write_meta_();
+};
+
 }  // namespace btidx::io
