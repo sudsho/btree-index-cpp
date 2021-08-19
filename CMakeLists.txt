@@ -73,3 +73,7 @@ if(BTIDX_BUILD_BENCH)
     add_executable(bench_bplustree benchmarks/bench_bplustree.cpp)
     target_link_libraries(bench_bplustree PRIVATE btree_impl benchmark::benchmark)
 endif()
+
+# examples
+add_executable(ex_btree_basic examples/ex_btree_basic.cpp)
+target_link_libraries(ex_btree_basic PRIVATE btree_impl)
