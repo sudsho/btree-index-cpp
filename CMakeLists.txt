@@ -77,3 +77,6 @@ endif()
 # examples
 add_executable(ex_btree_basic examples/ex_btree_basic.cpp)
 target_link_libraries(ex_btree_basic PRIVATE btree_impl)
+
+add_executable(ex_bplus_range examples/ex_bplus_range.cpp)
+target_link_libraries(ex_bplus_range PRIVATE btree_impl)
