@@ -53,3 +53,23 @@ if(BTIDX_BUILD_TESTS)
     target_link_libraries(test_serialization PRIVATE btree_impl gtest_main)
     add_test(NAME test_serialization COMMAND test_serialization)
 endif()
+
+option(BTIDX_BUILD_BENCH "build google-benchmark microbenchmarks" ON)
+
+if(BTIDX_BUILD_BENCH)
+    include(FetchContent)
+    FetchContent_Declare(
+        benchmark
+        GIT_REPOSITORY https://github.com/google/benchmark.git
+        GIT_TAG v1.6.0
+    )
+    set(BENCHMARK_ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+    set(BENCHMARK_ENABLE_GTEST_TESTS OFF CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(benchmark)
+
+    add_executable(bench_btree benchmarks/bench_btree.cpp)
+    target_link_libraries(bench_btree PRIVATE btree_impl benchmark::benchmark)
+
+    add_executable(bench_bplustree benchmarks/bench_bplustree.cpp)
+    target_link_libraries(bench_bplustree PRIVATE btree_impl benchmark::benchmark)
+endif()
