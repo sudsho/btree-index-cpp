@@ -4,6 +4,7 @@
 
 #include <gtest/gtest.h>
 
+#include <map>
 #include <random>
 #include <set>
 #include <vector>
@@ -50,4 +51,49 @@ TEST(BPlusTree, RangeQueryReturnsSortedSlice) {
 TEST(BPlusTree, RangeOnEmptyTree) {
     BPlusTree<int, int> t;
     EXPECT_TRUE(t.range(0, 100).empty());
+}
+
+TEST(BPlusTree, InsertsDescendingKeys) {
+    BPlusTree<int, int, 4> t;
+    for (int i = 100; i >= 0; --i) t.insert(i, i);
+    EXPECT_EQ(t.size(), 101u);
+    auto r = t.range(0, 100);
+    ASSERT_EQ(r.size(), 101u);
+    for (int i = 0; i <= 100; ++i) EXPECT_EQ(r[(size_t)i].first, i);
+}
+
+TEST(BPlusTree, RangeWhereLoGreaterThanHi) {
+    BPlusTree<int, int> t;
+    t.insert(1, 1);
+    t.insert(2, 2);
+    EXPECT_TRUE(t.range(10, 5).empty());
+}
+
+TEST(BPlusTree, RangePastEndOfTree) {
+    BPlusTree<int, int, 4> t;
+    for (int i = 0; i < 10; ++i) t.insert(i, i);
+    auto r = t.range(7, 1000);
+    ASSERT_EQ(r.size(), 3u);
+    EXPECT_EQ(r.front().first, 7);
+    EXPECT_EQ(r.back().first, 9);
+}
+
+TEST(BPlusTree, RandomInsertSearchMatchesStdMap) {
+    BPlusTree<int, int, 5> t;
+    std::map<int, int> oracle;
+    std::mt19937 rng(0xDEADBEEFu);
+    std::uniform_int_distribution<int> kd(-1000, 1000);
+
+    for (int i = 0; i < 5000; ++i) {
+        int k = kd(rng);
+        int v = i;
+        t.insert(k, v);
+        oracle[k] = v;
+    }
+    EXPECT_EQ(t.size(), oracle.size());
+    for (auto& [k, v] : oracle) {
+        auto got = t.search(k);
+        ASSERT_TRUE(got.has_value()) << k;
+        EXPECT_EQ(*got, v);
+    }
 }
