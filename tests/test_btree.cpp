@@ -60,3 +60,30 @@ TEST(BTree, EraseAbsentKeyReturnsFalse) {
     EXPECT_FALSE(t.erase(42));
     EXPECT_EQ(t.size(), 1u);
 }
+
+// fuzz-ish: random inserts and erases vs std::set as the oracle.
+// previously this was flaky because the seed was clock-based; pinned now.
+TEST(BTree, RandomInsertEraseMatchesStdSet) {
+    BTree<int, int, 3> t;
+    std::set<int> oracle;
+    std::mt19937 rng(0x1234'5678u);
+    std::uniform_int_distribution<int> kd(0, 5000);
+
+    for (int i = 0; i < 20'000; ++i) {
+        int k = kd(rng);
+        if (rng() & 1u) {
+            t.insert(k, k);
+            oracle.insert(k);
+        } else {
+            bool a = t.erase(k);
+            bool b = oracle.erase(k) > 0;
+            EXPECT_EQ(a, b) << "erase mismatch on key " << k;
+        }
+    }
+    EXPECT_EQ(t.size(), oracle.size());
+    for (int k : oracle) {
+        auto v = t.search(k);
+        ASSERT_TRUE(v.has_value()) << k;
+        EXPECT_EQ(*v, k);
+    }
+}
