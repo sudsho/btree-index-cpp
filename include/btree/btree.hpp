@@ -228,21 +228,22 @@ template <typename Key, typename Value, std::size_t T>
 bool BTree<Key, Value, T>::erase_(Node* node, const Key& k) {
     auto it = std::lower_bound(node->keys.begin(), node->keys.end(), k);
     std::size_t i = static_cast<std::size_t>(it - node->keys.begin());
+    bool found = (i < node->n() && node->keys[i] == k);
 
-    if (i < node->n() && node->keys[i] == k) {
-        if (node->leaf) {
-            node->keys.erase(node->keys.begin() + i);
-            node->values.erase(node->values.begin() + i);
-            return true;
-        }
-        // internal: pull predecessor up out of left subtree
-        Node* pred = node->children[i].get();
-        while (!pred->leaf) pred = pred->children.back().get();
-        Key pkey = pred->keys.back();
-        Value pval = pred->values.back();
+    if (found && node->leaf) {
+        node->keys.erase(node->keys.begin() + i);
+        node->values.erase(node->values.begin() + i);
+        return true;
+    }
+    if (found) {
+        // internal: replace key with predecessor (largest key in left subtree),
+        // then recursively erase that predecessor from the left subtree.
+        Node* sub = node->children[i].get();
+        while (!sub->leaf) sub = sub->children.back().get();
+        Key pkey = sub->keys.back();
+        Value pval = sub->values.back();
 
         ensure_min_keys_(node, i);
-        // re-fetch since merge may have reshaped node
         auto it2 = std::lower_bound(node->keys.begin(), node->keys.end(), k);
         std::size_t j = static_cast<std::size_t>(it2 - node->keys.begin());
         if (j < node->n() && node->keys[j] == k) {
@@ -250,6 +251,7 @@ bool BTree<Key, Value, T>::erase_(Node* node, const Key& k) {
             node->values[j] = std::move(pval);
             return erase_(node->children[j].get(), node->keys[j]);
         }
+        // merge consumed the key; delete it from the merged child instead.
         return erase_(node, k);
     }
 
