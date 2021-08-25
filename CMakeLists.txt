@@ -14,6 +14,15 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
+# asan/ubsan in Debug for the Linux/macOS toolchains.
+# (clang-cl has its own story; skip for now.)
+option(BTIDX_SANITIZERS "build with asan+ubsan in Debug" ON)
+if(BTIDX_SANITIZERS AND CMAKE_BUILD_TYPE STREQUAL "Debug"
+   AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address,undefined)
+endif()
+
 # header-only-ish core
 add_library(btree_core INTERFACE)
 target_include_directories(btree_core INTERFACE

@@ -74,6 +74,7 @@ bool PageStore::read_meta_() {
     MetaPagePayload m;
     std::memcpy(&m, p.data() + sizeof(PageHeader), sizeof(m));
     if (m.magic != kMagic || m.version != kVersion) return false;
+    if (m.page_size != static_cast<std::uint16_t>(kPageSize)) return false;
     page_count_ = m.page_count;
     root_pid_ = m.root_pid;
     free_head_ = m.free_head;
