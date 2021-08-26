@@ -6,6 +6,7 @@
 #include <benchmark/benchmark.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <map>
 #include <random>
 #include <vector>
@@ -29,7 +30,7 @@ static void BM_BPlusInsert(benchmark::State& state) {
         for (int k : keys) t.insert(k, k);
         benchmark::DoNotOptimize(t);
     }
-    state.SetItemsProcessed(state.iterations() * state.range(0));
+    state.SetItemsProcessed(static_cast<int64_t>(state.iterations()) * state.range(0));
 }
 BENCHMARK(BM_BPlusInsert)->Range(1 << 10, 1 << 16);
 
