@@ -91,10 +91,18 @@ bool PageStore::write_meta_() {
 }
 
 bool PageStore::read_page(PageId pid, Page& out) {
+    if (pid >= page_count_ && page_count_ > 0) return false;
     f_.clear();
     f_.seekg(static_cast<std::streamoff>(pid * kPageSize), std::ios::beg);
+    if (!f_) return false;
     f_.read(reinterpret_cast<char*>(out.data()), out.size());
-    if (!f_.good() && !f_.eof()) return false;
+    auto got = f_.gcount();
+    if (got != static_cast<std::streamsize>(out.size())) {
+        f_.clear();
+        // partial read: zero out the tail so we don't leak stale stack contents.
+        std::memset(out.data() + got, 0, out.size() - static_cast<std::size_t>(got));
+        return false;
+    }
     f_.clear();
     PageHeader h{};
     std::memcpy(&h, out.data(), sizeof(h));
