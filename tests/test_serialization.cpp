@@ -94,3 +94,32 @@ TEST(Serialization, ChecksumDetectsCorruption) {
     s2.close();
     std::remove(path.c_str());
 }
+
+TEST(Serialization, ReadBeyondPageCountFails) {
+    auto path = temp_file("oob");
+    PageStore s;
+    ASSERT_TRUE(s.open(path));
+    Page p{};
+    EXPECT_FALSE(s.read_page(999, p));
+    s.close();
+    std::remove(path.c_str());
+}
+
+TEST(Serialization, RootPidPersists) {
+    auto path = temp_file("rootpid");
+    {
+        PageStore s;
+        ASSERT_TRUE(s.open(path));
+        auto pid = s.allocate();
+        s.set_root_pid(pid);
+        EXPECT_EQ(s.root_pid(), pid);
+        s.close();
+    }
+    {
+        PageStore s;
+        ASSERT_TRUE(s.open(path));
+        EXPECT_GT(s.root_pid(), 0u);
+        s.close();
+    }
+    std::remove(path.c_str());
+}
