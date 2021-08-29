@@ -1,0 +1,43 @@
+# example CI -- copy this to .github/workflows/test.yml when you want it active.
+# kept here so the repo doesn't carry workflow scope just to checkout.
+
+name: build-and-test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  linux-gcc:
+    runs-on: ubuntu-20.04
+    steps:
+      - uses: actions/checkout@v2
+      - name: install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++-9 cmake ninja-build
+      - name: configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug
+      - name: build
+        run: cmake --build build -j
+      - name: test
+        run: ctest --test-dir build --output-on-failure
+
+  linux-clang:
+    runs-on: ubuntu-20.04
+    steps:
+      - uses: actions/checkout@v2
+      - name: install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-12 cmake ninja-build
+      - name: configure
+        env:
+          CC: clang-12
+          CXX: clang++-12
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBTIDX_BUILD_BENCH=OFF
+      - name: build
+        run: cmake --build build -j
+      - name: test
+        run: ctest --test-dir build --output-on-failure
