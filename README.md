@@ -42,6 +42,44 @@ every value lives in a leaf, and leaves form a linked list:
 
 range scans then become "find the first leaf, walk the next-pointers".
 
+## quick start (runs offline, no cmake / no network)
+
+The full test suite fetches googletest and google-benchmark over the network via
+CMake `FetchContent`. If you just want to confirm the trees work, `make smoke`
+builds a dependency-free smoke, the two examples, and the CLI with any C++17
+compiler and runs them. No cmake, no network, no gtest.
+
+```
+make smoke        # or: bash scripts/smoke.sh   (set CXX=... to pick a compiler)
+```
+
+Real output:
+
+```
+compiler: c++
+[2/4] standalone smoke (btree fuzz vs std::map, b+ range, pagestore round-trip)
+btree-index-cpp standalone smoke
+  btree     : 106 keys survive, size matches oracle
+  bplustree : 2270 keys, range[1000,2000]=453 hits match oracle
+  pagestore : 4KB page write/read round-trips, checksum verifies
+checks: 10384 run, 0 failed
+SMOKE OK
+[4/4] CLI round-trip on a file-backed snapshot
+  lookup 20 -> twenty
+  range 15..35 ->
+    20	twenty
+    30	thirty
+SMOKE OK
+```
+
+The smoke's B-tree stage fuzzes random insert/erase/search against a `std::map`
+oracle (the same idea as `tests/test_btree.cpp`, minus the gtest dependency).
+That cross-check caught a real delete bug: in the "key not in this node" descent,
+after a rebalance merged a child with its left sibling, the code kept the old
+child index and walked into the wrong subtree, so a present key could report as
+"not found". `erase_` now re-locates the child with `lower_bound` after the
+rebalance. 120 fuzz runs (degrees 3/4/8, 40 seeds, 6000 ops each) pass.
+
 ## build / test / bench
 
 ```

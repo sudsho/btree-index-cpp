@@ -258,6 +258,13 @@ bool BTree<Key, Value, T>::erase_(Node* node, const Key& k) {
     if (node->leaf) return false;
 
     ensure_min_keys_(node, i);
+    // ensure_min_keys_ may borrow from or merge with a sibling, which shifts the
+    // separators and can move the target subtree to a different child index: a
+    // merge with the left sibling drops a separator and folds child i into child
+    // i-1. Re-locate the child to descend into rather than assuming index i still
+    // points at it (the found-branch above already re-locates the same way).
+    auto it3 = std::lower_bound(node->keys.begin(), node->keys.end(), k);
+    i = static_cast<std::size_t>(it3 - node->keys.begin());
     if (i >= node->children.size()) i = node->children.size() - 1;
     return erase_(node->children[i].get(), k);
 }

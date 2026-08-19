@@ -4,9 +4,14 @@
 BUILD_DIR ?= build
 BUILD_TYPE ?= Debug
 
-.PHONY: all configure build test bench clean format
+.PHONY: all configure build test bench clean format smoke
 
 all: build
+
+# Offline smoke: no cmake, no network, no gtest. Builds the standalone smoke,
+# the examples, and the CLI with any C++17 compiler and runs them.
+smoke:
+	bash scripts/smoke.sh
 
 configure:
 	cmake -S . -B $(BUILD_DIR) -DCMAKE_BUILD_TYPE=$(BUILD_TYPE)
